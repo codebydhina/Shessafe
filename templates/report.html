@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Report Incident - SheSafe{% endblock %}
+{% block page_heading %}Advanced Incident Reporting{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-file-circle-plus"></i> Submit Safety Report</h2>
+            <span class="badge">Reviewed by Admins</span>
+        </div>
+
+        <form method="POST" action="{{ url_for('report') }}" enctype="multipart/form-data" id="reportForm">
+            <div class="form-group" style="background: var(--soft-lavender); padding: 12px 14px; border-radius: 10px; display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" id="is_anonymous" name="is_anonymous" style="width: 18px; height: 18px; accent-color: var(--deep-purple);">
+                <label for="is_anonymous" style="margin: 0; cursor: pointer;">
+                    Report Anonymously (your name and phone will not be required or shown)
+                </label>
+            </div>
+
+            <div id="identityFields">
+                <div class="grid-2" style="gap: 14px;">
+                    <div class="form-group">
+                        <label for="name">Full Name <span class="required">*</span></label>
+                        <input type="text" id="name" name="name" class="form-control" placeholder="Your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Phone Number <span class="required">*</span></label>
+                        <input type="tel" id="phone" name="phone" class="form-control" placeholder="10-digit number" pattern="[0-9]{10,15}" required>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="location">Location / Landmark <span class="required">*</span></label>
+                <div style="display: flex; gap: 8px;">
+                    <input type="text" id="location" name="location" class="form-control" placeholder="e.g., MG Road, Bengaluru" required>
+                    <button type="button" id="useMyLocBtn" class="btn btn-secondary btn-sm" title="Capture current GPS coordinates">
+                        <i class="fa-solid fa-location-crosshairs"></i> GPS
+                    </button>
+                </div>
+                <input type="hidden" id="latitude" name="latitude">
+                <input type="hidden" id="longitude" name="longitude">
+                <small id="coordStatus" style="color: var(--muted-text); display: block; margin-top: 5px;">
+                    Click on the map or use GPS to pin exact coordinates (optional).
+                </small>
+            </div>
+
+            <div class="grid-2" style="gap: 14px;">
+                <div class="form-group">
+                    <label for="incident_type">Incident Category <span class="required">*</span></label>
+                    <select id="incident_type" name="incident_type" class="form-control" required>
+                        <option value="" disabled selected>Select category</option>
+                        <option value="Harassment">Harassment</option>
+                        <option value="Stalking">Stalking</option>
+                        <option value="Eve Teasing">Eve Teasing</option>
+                        <option value="Theft">Theft / Snatching</option>
+                        <option value="Unsafe Area">Unsafe / Poorly Lit Area</option>
+                        <option value="Domestic Violence">Domestic Violence</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="severity">Reported Severity <span class="required">*</span></label>
+                    <select id="severity" name="severity" class="form-control" required>
+                        <option value="Low">Low (Caution)</option>
+                        <option value="Medium" selected>Medium (Moderate Risk)</option>
+                        <option value="High">High (Urgent / Severe)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2" style="gap: 14px;">
+                <div class="form-group">
+                    <label for="incident_date">Date of Incident <span class="required">*</span></label>
+                    <input type="date" id="incident_date" name="incident_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="incident_time">Time of Incident</label>
+                    <input type="time" id="incident_time" name="incident_time" class="form-control">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" class="form-control" placeholder="Describe what happened to help others stay aware..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="evidence">Optional Evidence Upload (PNG, JPG, WEBP, PDF &bull; Max 5MB)</label>
+                <input type="file" id="evidence" name="evidence" class="form-control" accept=".png,.jpg,.jpeg,.webp,.pdf">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <i class="fa-solid fa-paper-plane"></i> Submit Incident Report
+            </button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-map-pin"></i> Pin Incident Location</h2>
+        </div>
+        <p style="font-size: 13.5px; color: var(--muted-text); margin-bottom: 14px;">
+            Click anywhere on the map to attach coordinates to your report. Privacy note: Personal contact details are never displayed publicly.
+        </p>
+        <div id="pickerMap" class="map-box" style="height: 460px;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const anonCheck = document.getElementById('is_anonymous');
+    const idFields = document.getElementById('identityFields');
+    const nameInput = document.getElementById('name');
+    const phoneInput = document.getElementById('phone');
+
+    anonCheck.addEventListener('change', function () {
+        if (this.checked) {
+            idFields.style.display = 'none';
+            nameInput.removeAttribute('required');
+            phoneInput.removeAttribute('required');
+        } else {
+            idFields.style.display = 'block';
+            nameInput.setAttribute('required', 'required');
+            phoneInput.setAttribute('required', 'required');
+        }
+    });
+
+    const map = L.map('pickerMap').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let marker = null;
+    const latInput = document.getElementById('latitude');
+    const lonInput = document.getElementById('longitude');
+    const statusEl = document.getElementById('coordStatus');
+
+    function setPin(lat, lon) {
+        if (marker) map.removeLayer(marker);
+        marker = L.marker([lat, lon]).addTo(map);
+        map.setView([lat, lon], 14);
+        latInput.value = lat.toFixed(6);
+        lonInput.value = lon.toFixed(6);
+        statusEl.textContent = `Pinned coordinates: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    }
+
+    map.on('click', function (e) {
+        setPin(e.latlng.lat, e.latlng.lng);
+    });
+
+    document.getElementById('useMyLocBtn').addEventListener('click', function () {
+        if (!navigator.geolocation) {
+            alert('Geolocation is not supported by your browser.');
+            return;
+        }
+        statusEl.textContent = 'Requesting location permission...';
+        navigator.geolocation.getCurrentPosition(
+            pos => setPin(pos.coords.latitude, pos.coords.longitude),
+            () => { statusEl.textContent = 'Location permission denied. You can click on the map instead.'; }
+        );
+    });
+});
+</script>
+{% endblock %}

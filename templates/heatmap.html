@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Smart Safety Heatmap - SheSafe{% endblock %}
+{% block page_heading %}Smart Safety Heatmap{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+    <div class="card-header">
+        <h2 class="card-title"><i class="fa-solid fa-filter"></i> Filter Incident Map</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700;">
+            <span class="badge badge-high"><i class="fa-solid fa-circle"></i> High Severity</span>
+            <span class="badge badge-medium"><i class="fa-solid fa-circle"></i> Medium Severity</span>
+            <span class="badge badge-low"><i class="fa-solid fa-circle"></i> Low Severity</span>
+            <span class="badge badge-verified"><i class="fa-solid fa-check"></i> Solid = Verified</span>
+            <span class="badge badge-pending"><i class="fa-regular fa-circle-dot"></i> Dashed = Unverified</span>
+        </div>
+    </div>
+
+    <div class="grid-4" style="align-items: end;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="filterCategory">Category</label>
+            <select id="filterCategory" class="form-control">
+                <option value="All">All Categories</option>
+                <option value="Harassment">Harassment</option>
+                <option value="Stalking">Stalking</option>
+                <option value="Eve Teasing">Eve Teasing</option>
+                <option value="Theft">Theft</option>
+                <option value="Unsafe Area">Unsafe Area</option>
+                <option value="Domestic Violence">Domestic Violence</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="filterStatus">Verification Status</label>
+            <select id="filterStatus" class="form-control">
+                <option value="">All (Verified &amp; Pending)</option>
+                <option value="Verified">Verified Only</option>
+                <option value="Pending">Unverified (Pending) Only</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="filterFrom">From Date</label>
+            <input type="date" id="filterFrom" class="form-control">
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+            <div class="form-group" style="margin-bottom: 0; flex: 1;">
+                <label for="filterTo">To Date</label>
+                <input type="date" id="filterTo" class="form-control">
+            </div>
+            <button type="button" id="applyFiltersBtn" class="btn btn-primary" style="height: 43px;">
+                Apply
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-map-location-dot"></i> Incident Density &amp; Markers</h3>
+        <span id="markerCountBadge" class="badge">Loading...</span>
+    </div>
+    <div id="safetyMap" class="map-box" style="height: 520px;"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const map = L.map('safetyMap').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let markersLayer = L.layerGroup().addTo(map);
+    let heatLayer = null;
+
+    const severityColor = { High: '#D9385A', Medium: '#C97A16', Low: '#6D3FA0' };
+    const severityWeight = { High: 1.0, Medium: 0.65, Low: 0.35 };
+
+    function loadIncidents() {
+        const params = new URLSearchParams({
+            category: document.getElementById('filterCategory').value,
+            status: document.getElementById('filterStatus').value,
+            date_from: document.getElementById('filterFrom').value,
+            date_to: document.getElementById('filterTo').value,
+        });
+
+        fetch(`/api/incidents?${params.toString()}`)
+            .then(r => r.json())
+            .then(data => {
+                markersLayer.clearLayers();
+                if (heatLayer) map.removeLayer(heatLayer);
+
+                const incidents = data.incidents || [];
+                document.getElementById('markerCountBadge').textContent = `${incidents.length} report(s) shown`;
+
+                const heatPoints = [];
+                const bounds = [];
+
+                incidents.forEach(inc => {
+                    const color = severityColor[inc.severity] || '#6D3FA0';
+                    const isVerified = inc.status === 'Verified';
+                    const marker = L.circleMarker([inc.latitude, inc.longitude], {
+                        radius: inc.severity === 'High' ? 10 : 8,
+                        color: color,
+                        weight: isVerified ? 3 : 2,
+                        dashArray: isVerified ? null : '4 3',
+                        fillColor: color,
+                        fillOpacity: isVerified ? 0.65 : 0.35
+                    });
+
+                    const badgeHtml = isVerified
+                        ? '<span style="color:#1E8E5A;font-weight:700;">Verified Report</span>'
+                        : '<span style="color:#C97A16;font-weight:700;">Unverified (Pending Review)</span>';
+
+                    marker.bindPopup(`
+                        <div style="min-width:200px;font-family:inherit;">
+                            <div style="font-weight:800;color:#332641;margin-bottom:4px;">${inc.incident_type} (${inc.severity})</div>
+                            <div style="font-size:12px;margin-bottom:6px;">${badgeHtml}</div>
+                            <div style="font-size:12.5px;margin-bottom:4px;"><strong>Location:</strong> ${inc.location}</div>
+                            <div style="font-size:12.5px;margin-bottom:4px;"><strong>Date:</strong> ${inc.incident_date} ${inc.incident_time || ''}</div>
+                            <div style="font-size:12.5px;color:#555;">${inc.description}</div>
+                        </div>
+                    `);
+
+                    marker.addTo(markersLayer);
+                    heatPoints.push([inc.latitude, inc.longitude, severityWeight[inc.severity] || 0.5]);
+                    bounds.push([inc.latitude, inc.longitude]);
+                });
+
+                if (heatPoints.length > 0 && typeof L.heatLayer === 'function') {
+                    heatLayer = L.heatLayer(heatPoints, { radius: 28, blur: 20, maxZoom: 14 }).addTo(map);
+                    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+                }
+            });
+    }
+
+    document.getElementById('applyFiltersBtn').addEventListener('click', loadIncidents);
+    loadIncidents();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Admin Verification - SheSafe{% endblock %}
+{% block page_heading %}Administrator Report Verification{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title"><i class="fa-solid fa-user-shield"></i> Manage &amp; Verify Incident Reports</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="{{ url_for('admin_panel', status='All') }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'All' else 'btn-outline' }}">All</a>
+            <a href="{{ url_for('admin_panel', status='Pending') }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'Pending' else 'btn-outline' }}">Pending</a>
+            <a href="{{ url_for('admin_panel', status='Verified') }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'Verified' else 'btn-outline' }}">Verified</a>
+            <a href="{{ url_for('admin_panel', status='Rejected') }}" class="btn btn-sm {{ 'btn-primary' if status_filter == 'Rejected' else 'btn-outline' }}">Rejected</a>
+        </div>
+    </div>
+
+    {% if reports %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Reporter</th>
+                    <th>Location</th>
+                    <th>Category &amp; Severity</th>
+                    <th>Date / Time</th>
+                    <th>Evidence</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reports %}
+                <tr id="row-{{ r.id }}">
+                    <td>#{{ r.id }}</td>
+                    <td>
+                        {{ r.name }}
+                        {% if not r.is_anonymous %}<div style="font-size:12px;color:var(--muted-text);">{{ r.phone }}</div>{% endif %}
+                    </td>
+                    <td>{{ r.location }}</td>
+                    <td>
+                        <span class="badge">{{ r.incident_type }}</span>
+                        <span class="badge badge-{{ r.severity|lower }}">{{ r.severity }}</span>
+                    </td>
+                    <td>{{ r.incident_date }} <small>{{ r.incident_time or '' }}</small></td>
+                    <td>
+                        {% if r.evidence_filename %}
+                            <a href="{{ url_for('static', filename='uploads/evidence/' + r.evidence_filename) }}" target="_blank" class="btn btn-secondary btn-sm">
+                                View
+                            </a>
+                        {% else %}
+                            <span style="color: var(--muted-text); font-size: 12px;">None</span>
+                        {% endif %}
+                    </td>
+                    <td><span id="status-badge-{{ r.id }}" class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+                    <td style="display: flex; gap: 6px;">
+                        <button type="button" class="btn btn-sm btn-primary status-btn" data-id="{{ r.id }}" data-status="Verified">Verify</button>
+                        <button type="button" class="btn btn-sm btn-outline status-btn" data-id="{{ r.id }}" data-status="Rejected">Reject</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p style="color: var(--muted-text); text-align: center; padding: 20px 0;">No reports match this filter.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.status-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const id = this.dataset.id;
+        const status = this.dataset.status;
+        fetch(`/api/admin/incidents/${id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.status) {
+                const badge = document.getElementById(`status-badge-${id}`);
+                badge.textContent = data.status;
+                badge.className = `badge badge-${data.status.toLowerCase()}`;
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

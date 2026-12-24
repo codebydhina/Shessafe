@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}AI Safety Analytics - SheSafe{% endblock %}
+{% block page_heading %}AI Safety Analytics Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI Summary Cards -->
+<div class="grid-4" style="margin-bottom: 24px;">
+    <div class="card stat-card">
+        <div class="stat-icon"><i class="fa-solid fa-file-lines"></i></div>
+        <div>
+            <div class="stat-value">{{ analytics.total_reports }}</div>
+            <div class="stat-label">Total Reports</div>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon" style="background: var(--success-bg); color: var(--success);"><i class="fa-solid fa-circle-check"></i></div>
+        <div>
+            <div class="stat-value" style="color: var(--success);">{{ analytics.verified_count }}</div>
+            <div class="stat-label">Verified Reports</div>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon" style="background: var(--warning-bg); color: var(--warning);"><i class="fa-solid fa-clock"></i></div>
+        <div>
+            <div class="stat-value" style="color: var(--warning);">{{ analytics.pending_count }}</div>
+            <div class="stat-label">Pending Review</div>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon"><i class="fa-solid fa-layer-group"></i></div>
+        <div>
+            <div class="stat-value">{{ analytics.category_labels|length }}</div>
+            <div class="stat-label">Categories</div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Pattern Insights -->
+<div class="card" style="margin-bottom: 24px; border-left: 5px solid var(--deep-purple);">
+    <div class="card-header">
+        <h2 class="card-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Data-Driven Safety Insights</h2>
+        <span class="badge">Historical Patterns Only</span>
+    </div>
+    <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+        {% for item in analytics.insights %}
+            <li style="font-size: 14.5px; color: var(--dark-text);">{{ item }}</li>
+        {% endfor %}
+    </ul>
+    <div class="alert alert-info" style="margin-bottom: 0;">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>{{ analytics.disclaimer }}</span>
+    </div>
+</div>
+
+<!-- Charts Grid -->
+<div class="grid-2" style="margin-bottom: 24px;">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-bar"></i> Reports by Category</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-location-dot"></i> Top Reported Locations</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="locationChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-clock"></i> Time-of-Day Distribution</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="timeChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-line"></i> Monthly Report Trend</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="monthChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Reports Table (Privacy-Masked) -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-table-list"></i> Recent Incident Reports</h3>
+        <a href="{{ url_for('heatmap') }}" class="btn btn-secondary btn-sm">View on Heatmap</a>
+    </div>
+    {% if recent_reports %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Reporter</th>
+                    <th>Location</th>
+                    <th>Category</th>
+                    <th>Severity</th>
+                    <th>Date &amp; Time</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recent_reports %}
+                <tr>
+                    <td>{{ r.reporter }}</td>
+                    <td>{{ r.location }}</td>
+                    <td><span class="badge">{{ r.incident_type }}</span></td>
+                    <td><span class="badge badge-{{ r.severity|lower }}">{{ r.severity }}</span></td>
+                    <td>{{ r.incident_date }} <small style="color: var(--muted-text);">{{ r.incident_time }}</small></td>
+                    <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p style="color: var(--muted-text); text-align: center; padding: 20px 0;">No reports submitted yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const palette = ['#6D3FA0', '#B794D6', '#8E5EC2', '#D4A5E8', '#583184', '#C5A3DF'];
+
+new Chart(document.getElementById('categoryChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ analytics.category_labels | tojson }},
+        datasets: [{
+            label: 'Reports',
+            data: {{ analytics.category_data | tojson }},
+            backgroundColor: '#6D3FA0',
+            borderRadius: 8
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('locationChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ analytics.location_labels | tojson }},
+        datasets: [{
+            label: 'Reports',
+            data: {{ analytics.location_data | tojson }},
+            backgroundColor: '#B794D6',
+            borderRadius: 8
+        }]
+    },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('timeChart'), {
+    type: 'doughnut',
+    data: {
+        labels: {{ analytics.time_labels | tojson }},
+        datasets: [{
+            data: {{ analytics.time_data | tojson }},
+            backgroundColor: palette
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+});
+
+new Chart(document.getElementById('monthChart'), {
+    type: 'line',
+    data: {
+        labels: {{ analytics.month_labels | tojson }},
+        datasets: [{
+            label: 'Monthly Reports',
+            data: {{ analytics.month_data | tojson }},
+            borderColor: '#6D3FA0',
+            backgroundColor: 'rgba(183, 148, 214, 0.25)',
+            fill: true,
+            tension: 0.35
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+{% endblock %}

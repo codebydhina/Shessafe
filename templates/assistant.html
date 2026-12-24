@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}AI Safety Assistant - SheSafe{% endblock %}
+{% block page_heading %}AI Safety Assistant{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="grid-template-columns: 1.6fr 1fr;">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-robot"></i> SheSafe AI Chat</h2>
+            <span id="aiModeBadge" class="badge">Ready</span>
+        </div>
+
+        <div id="chatWindow" class="chat-window">
+            <div class="chat-msg bot">
+                Hello! I am the SheSafe AI Safety Assistant. Ask me anything about personal safety, late-night travel, handling harassment, digital privacy, or emergency helplines.
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <button type="button" class="btn btn-secondary btn-sm quick-prompt">I feel like someone is following me</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-prompt">Tips for taking a cab late at night</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-prompt">How to report online harassment?</button>
+        </div>
+
+        <form id="chatForm" style="display: flex; gap: 10px;">
+            <input type="text" id="chatInput" class="form-control" placeholder="Ask a safety question..." required>
+            <button type="submit" id="sendChatBtn" class="btn btn-primary">
+                <i class="fa-solid fa-paper-plane"></i> Send
+            </button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-phone-volume"></i> Emergency Helplines</h3>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            {% for res in resources %}
+            <div style="padding: 14px; background: var(--soft-lavender); border-radius: 12px; border: 1px solid var(--border-soft);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <strong style="font-size: 14px;">{{ res.name }}</strong>
+                    <a href="tel:{{ res.number }}" class="btn btn-primary btn-sm">{{ res.number }}</a>
+                </div>
+                <p style="font-size: 12.5px; color: var(--muted-text);">{{ res.desc }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const chatWindow = document.getElementById('chatWindow');
+    const chatForm = document.getElementById('chatForm');
+    const chatInput = document.getElementById('chatInput');
+    const modeBadge = document.getElementById('aiModeBadge');
+    const history = [];
+
+    function appendMsg(text, sender) {
+        const div = document.createElement('div');
+        div.className = `chat-msg ${sender}`;
+        div.textContent = text;
+        chatWindow.appendChild(div);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    function sendMessage(message) {
+        appendMsg(message, 'user');
+        history.push({ role: 'user', content: message });
+
+        fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message, history })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) {
+                appendMsg(data.error, 'bot');
+                return;
+            }
+            if (data.mode === 'ai_live') {
+                modeBadge.textContent = `Live AI (${data.provider || 'API'})`;
+                modeBadge.className = 'badge badge-verified';
+            } else {
+                modeBadge.textContent = 'Offline Guidance Mode';
+                modeBadge.className = 'badge badge-pending';
+            }
+            const replyText = data.note ? `${data.reply}\n\nNote: ${data.note}` : data.reply;
+            appendMsg(replyText, 'bot');
+            history.push({ role: 'assistant', content: data.reply });
+        })
+        .catch(() => appendMsg('Unable to reach the assistant right now. For emergencies, call 112.', 'bot'));
+    }
+
+    chatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const msg = chatInput.value.trim();
+        if (!msg) return;
+        chatInput.value = '';
+        sendMessage(msg);
+    });
+
+    document.querySelectorAll('.quick-prompt').forEach(btn => {
+        btn.addEventListener('click', () => sendMessage(btn.textContent.trim()));
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Smart SOS Emergency System - SheSafe{% endblock %}
+{% block page_heading %}Smart SOS Emergency System{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- SOS Trigger Panel -->
+    <div class="card" style="text-align: center;">
+        <div class="card-header" style="justify-content: center;">
+            <h2 class="card-title" style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Emergency SOS</h2>
+        </div>
+
+        <p style="font-size: 14px; color: var(--muted-text); margin-bottom: 24px;">
+            Pressing SOS captures your GPS location (with permission) and alerts your trusted contacts after a 5-second accidental-cancellation window.
+        </p>
+
+        <button type="button" id="sosBigBtn" class="btn btn-danger" style="width: 190px; height: 190px; border-radius: 50%; font-size: 26px; font-weight: 800; flex-direction: column; margin: 0 auto 20px;">
+            <i class="fa-solid fa-bell" style="font-size: 42px;"></i>
+            <span>TRIGGER SOS</span>
+        </button>
+
+        <div id="sosStatusBox" class="alert alert-info" style="justify-content: center;">
+            <span>Status: Standby &mdash; Ready to assist.</span>
+        </div>
+
+        <div id="sosCancelRow" style="display: none; margin-bottom: 16px;">
+            <button type="button" id="sosCancelAlertBtn" class="btn btn-outline">
+                <i class="fa-solid fa-xmark"></i> Cancel Active SOS (Accidental Press)
+            </button>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <a href="tel:112" class="btn btn-primary"><i class="fa-solid fa-phone"></i> Call 112 (Emergency)</a>
+            <a href="tel:1091" class="btn btn-secondary"><i class="fa-solid fa-phone"></i> Call 1091 (Women Helpline)</a>
+        </div>
+    </div>
+
+    <!-- Trusted Contacts Manager -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-user-group"></i> Trusted Emergency Contacts</h3>
+            <span class="badge">Private to Your Account</span>
+        </div>
+
+        {% if session.get('user_id') %}
+        <form id="contactForm" style="margin-bottom: 20px;">
+            <div class="grid-2" style="gap: 12px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="cName">Contact Name *</label>
+                    <input type="text" id="cName" class="form-control" placeholder="e.g., Mom / Sister" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="cRel">Relationship *</label>
+                    <input type="text" id="cRel" class="form-control" placeholder="e.g., Parent, Friend" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="cPhone">Phone *</label>
+                    <input type="tel" id="cPhone" class="form-control" placeholder="10-digit number" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="cEmail">Email (for email alerts)</label>
+                    <input type="email" id="cEmail" class="form-control" placeholder="optional@email.com">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="margin-top: 12px;">
+                <i class="fa-solid fa-plus"></i> Add Trusted Contact
+            </button>
+        </form>
+
+        <div id="contactsList">
+            {% if contacts %}
+                {% for c in contacts %}
+                <div class="contact-row" data-id="{{ c.id }}" style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--soft-lavender);border-radius:10px;margin-bottom:8px;">
+                    <div>
+                        <strong>{{ c.contact_name }}</strong> <span class="badge">{{ c.relationship }}</span>
+                        <div style="font-size:12.5px;color:var(--muted-text);">{{ c.phone }} {% if c.email %}&bull; {{ c.email }}{% endif %}</div>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm delete-contact" data-id="{{ c.id }}">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="font-size: 13.5px; color: var(--muted-text);">No trusted contacts added yet.</p>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fa-solid fa-lock"></i>
+            <span>Please <a href="{{ url_for('login') }}" style="text-decoration: underline;">log in</a> to save and manage private trusted emergency contacts. You can still trigger SOS or call 112 without logging in.</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if session.get('user_id') %}
+<div class="card" style="margin-top: 22px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent SOS Alert History</h3>
+        <span class="badge">Private Log</span>
+    </div>
+    {% if alerts %}
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert ID</th>
+                    <th>Status</th>
+                    <th>Contacts Notified</th>
+                    <th>Coordinates</th>
+                    <th>Details</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td>#{{ a.id }}</td>
+                    <td><span class="badge badge-{{ 'verified' if a.status == 'Cancelled' else 'high' }}">{{ a.status }}</span></td>
+                    <td>{{ a.contacts_notified }}</td>
+                    <td>{{ "%.4f, %.4f"|format(a.latitude, a.longitude) if a.latitude is not none and a.longitude is not none else "Not captured" }}</td>
+                    <td>{{ a.notes or "—" }}</td>
+                    <td>{{ a.created_at }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p style="font-size: 13.5px; color: var(--muted-text);">No SOS alerts triggered yet.</p>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const bigBtn = document.getElementById('sosBigBtn');
+    const statusBox = document.getElementById('sosStatusBox');
+    const cancelRow = document.getElementById('sosCancelRow');
+    const cancelBtn = document.getElementById('sosCancelAlertBtn');
+    let timer = null;
+    let currentAlertId = null;
+
+    function dispatchSos() {
+        clearInterval(timer);
+        statusBox.className = 'alert alert-error';
+        statusBox.innerHTML = '<span>Capturing GPS location &amp; sending alert...</span>';
+
+        const send = (lat, lon) => {
+            fetch('/api/sos/trigger', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ latitude: lat, longitude: lon })
+            })
+            .then(r => r.json())
+            .then(data => {
+                currentAlertId = data.alert_id;
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span><strong>SOS ACTIVE:</strong> ${data.notes}</span>`;
+                cancelRow.style.display = 'block';
+            });
+        };
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                pos => send(pos.coords.latitude, pos.coords.longitude),
+                () => send(null, null),
+                { timeout: 4000 }
+            );
+        } else {
+            send(null, null);
+        }
+    }
+
+    bigBtn.addEventListener('click', function () {
+        let sec = 5;
+        cancelRow.style.display = 'block';
+        statusBox.className = 'alert alert-error';
+        statusBox.innerHTML = `<span>Dispatching SOS in <strong>${sec}s</strong>... Click Cancel if accidental.</span>`;
+        clearInterval(timer);
+        timer = setInterval(() => {
+            sec -= 1;
+            if (sec <= 0) {
+                dispatchSos();
+            } else {
+                statusBox.innerHTML = `<span>Dispatching SOS in <strong>${sec}s</strong>... Click Cancel if accidental.</span>`;
+            }
+        }, 1000);
+    });
+
+    cancelBtn.addEventListener('click', function () {
+        clearInterval(timer);
+        if (currentAlertId) {
+            fetch('/api/sos/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alert_id: currentAlertId })
+            });
+            currentAlertId = null;
+        }
+        cancelRow.style.display = 'none';
+        statusBox.className = 'alert alert-success';
+        statusBox.innerHTML = '<span>SOS Alert cancelled safely.</span>';
+    });
+
+    const contactForm = document.getElementById('contactForm');
+    if (contactForm) {
+        contactForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            fetch('/api/sos/contacts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contact_name: document.getElementById('cName').value,
+                    relationship: document.getElementById('cRel').value,
+                    phone: document.getElementById('cPhone').value,
+                    email: document.getElementById('cEmail').value
+                })
+            }).then(r => { if (r.ok) location.reload(); });
+        });
+    }
+
+    document.querySelectorAll('.delete-contact').forEach(btn => {
+        btn.addEventListener('click', function () {
+            fetch(`/api/sos/contacts/${this.dataset.id}`, { method: 'DELETE' })
+                .then(r => { if (r.ok) location.reload(); });
+        });
+    });
+});
+</script>
+{% endblock %}

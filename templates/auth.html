@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Login' if mode == 'login' else 'Register' }} - SheSafe{% endblock %}
+{% block page_heading %}{{ 'Sign In to SheSafe' if mode == 'login' else 'Create SheSafe Account' }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 460px; margin: 24px auto;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <i class="fa-solid {{ 'fa-right-to-bracket' if mode == 'login' else 'fa-user-plus' }}"></i>
+            {{ 'Account Login' if mode == 'login' else 'Create Account' }}
+        </h2>
+    </div>
+
+    <form method="POST" action="{{ url_for('login' if mode == 'login' else 'register') }}">
+        <div class="form-group">
+            <label for="username">{{ 'Username or Email' if mode == 'login' else 'Username' }} <span class="required">*</span></label>
+            <input type="text" id="username" name="username" class="form-control" required>
+        </div>
+
+        {% if mode == 'register' %}
+        <div class="form-group">
+            <label for="email">Email Address <span class="required">*</span></label>
+            <input type="email" id="email" name="email" class="form-control" required>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label for="password">Password <span class="required">*</span></label>
+            <input type="password" id="password" name="password" class="form-control" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-bottom: 14px;">
+            {{ 'Sign In' if mode == 'login' else 'Register' }}
+        </button>
+    </form>
+
+    <div style="text-align: center; font-size: 13.5px; color: var(--muted-text);">
+        {% if mode == 'login' %}
+            New to SheSafe? <a href="{{ url_for('register') }}" style="color: var(--deep-purple); font-weight: 700;">Create an account</a>
+        {% else %}
+            Already have an account? <a href="{{ url_for('login') }}" style="color: var(--deep-purple); font-weight: 700;">Sign in</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

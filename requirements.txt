@@ -1,0 +1,8 @@
+Flask>=3.0.0
+python-dotenv>=1.0.0
+PyMySQL>=1.1.0
+httpx>=0.27.0
+Werkzeug>=3.0.0
+# Optional if using MySQLdb C extension instead of PyMySQL:
+# Flask-MySQLdb==1.0.1
+# mysqlclient==2.2.4

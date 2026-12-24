@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SheSafe - Women Safety Analytics Platform{% endblock %}</title>
+
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    {% block extra_css %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="app-shell">
+    <!-- Mobile Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- ===== Sidebar Navigation ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <a href="{{ url_for('home') }}" class="brand">
+                <span class="brand-icon"><i class="fa-solid fa-shield-heart"></i></span>
+                <span>SheSafe</span>
+            </a>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-label">Platform</div>
+            <a href="{{ url_for('home') }}" class="nav-item {{ 'active' if request.endpoint == 'home' }}">
+                <i class="fa-solid fa-house"></i> Home
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="nav-item {{ 'active' if request.endpoint == 'dashboard' }}">
+                <i class="fa-solid fa-chart-line"></i> AI Safety Analytics
+            </a>
+            <a href="{{ url_for('heatmap') }}" class="nav-item {{ 'active' if request.endpoint == 'heatmap' }}">
+                <i class="fa-solid fa-map-location-dot"></i> Safety Heatmap
+            </a>
+            <a href="{{ url_for('safe_routes_page') }}" class="nav-item {{ 'active' if request.endpoint == 'safe_routes_page' }}">
+                <i class="fa-solid fa-route"></i> Safe Routes
+            </a>
+
+            <div class="nav-section-label">Support & Action</div>
+            <a href="{{ url_for('assistant') }}" class="nav-item {{ 'active' if request.endpoint == 'assistant' }}">
+                <i class="fa-solid fa-robot"></i> AI Safety Assistant
+            </a>
+            <a href="{{ url_for('sos_page') }}" class="nav-item {{ 'active' if request.endpoint == 'sos_page' }}">
+                <i class="fa-solid fa-triangle-exclamation"></i> Smart SOS
+            </a>
+            <a href="{{ url_for('report') }}" class="nav-item {{ 'active' if request.endpoint == 'report' }}">
+                <i class="fa-solid fa-file-circle-plus"></i> Report Incident
+            </a>
+
+            {% if session.get('role') == 'admin' %}
+            <div class="nav-section-label">Administration</div>
+            <a href="{{ url_for('admin_panel') }}" class="nav-item {{ 'active' if request.endpoint == 'admin_panel' }}">
+                <i class="fa-solid fa-user-shield"></i> Admin Verification
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+            {% if session.get('user_id') %}
+                <div style="font-size: 13px; font-weight: 700; color: var(--dark-text); margin-bottom: 6px;">
+                    <i class="fa-solid fa-circle-user" style="color: var(--deep-purple);"></i>
+                    {{ session.get('username') }}
+                    {% if session.get('role') == 'admin' %}
+                        <span class="badge" style="margin-left: 4px;">Admin</span>
+                    {% endif %}
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm" style="width: 100%;">
+                    <i class="fa-solid fa-right-from-bracket"></i> Log Out
+                </a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm" style="width: 100%;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Login / Register
+                </a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- ===== Main Area ===== -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <span class="page-title-bar">{% block page_heading %}SheSafe Platform{% endblock %}</span>
+            </div>
+
+            <div class="topbar-actions">
+                <a href="tel:112" class="btn btn-outline btn-sm" title="Call National Emergency 112">
+                    <i class="fa-solid fa-phone"></i> 112
+                </a>
+                <button type="button" id="quickSosBtn" class="btn btn-sos-top">
+                    <i class="fa-solid fa-bell"></i> SOS
+                </button>
+            </div>
+        </header>
+
+        <main class="content-area">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'success' if category == 'success' else 'error' }} auto-dismiss">
+                            <i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="footer">
+            &copy; 2026 SheSafe &mdash; Women Safety Analytics Platform. Emergency Helplines: <strong>112</strong> (All-in-One) &bull; <strong>1091</strong> (Women Helpline).
+        </footer>
+    </div>
+</div>
+
+<!-- Global SOS Countdown Modal -->
+<div class="modal-backdrop" id="globalSosModal">
+    <div class="modal-card">
+        <h2 style="color: var(--danger); margin-bottom: 6px;">
+            <i class="fa-solid fa-triangle-exclamation"></i> Emergency SOS
+        </h2>
+        <div class="countdown-circle" id="globalSosCountdown">5</div>
+        <p id="globalSosStatusMsg" style="font-size: 14px; color: var(--muted-text); margin-bottom: 20px;">
+            Sending SOS alert in 5 seconds. Cancel if triggered accidentally.
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" id="globalSosCancelBtn" class="btn btn-outline">
+                Cancel Alert
+            </button>
+            <button type="button" id="globalSosNowBtn" class="btn btn-danger">
+                Send Immediately
+            </button>
+            <a href="tel:112" class="btn btn-secondary">
+                <i class="fa-solid fa-phone"></i> Call 112
+            </a>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

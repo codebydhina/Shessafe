@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Home - SheSafe Women Safety Analytics{% endblock %}
+{% block page_heading %}Welcome to SheSafe{% endblock %}
+
+{% block content %}
+<div class="hero-banner">
+    <div>
+        <h1>SheSafe &mdash; Women Safety Analytics</h1>
+        <p>
+            An AI-powered, community-driven women's safety platform combining incident analytics,
+            interactive safety heatmaps, safer route guidance, an AI safety assistant, and instant SOS alerts.
+        </p>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <a href="{{ url_for('report') }}" class="btn" style="background: #FFFFFF; color: var(--deep-purple);">
+                <i class="fa-solid fa-file-circle-plus"></i> Report Incident
+            </a>
+            <a href="{{ url_for('heatmap') }}" class="btn" style="background: rgba(255,255,255,0.18); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.4);">
+                <i class="fa-solid fa-map-location-dot"></i> Explore Heatmap
+            </a>
+            <a href="{{ url_for('sos_page') }}" class="btn btn-danger">
+                <i class="fa-solid fa-triangle-exclamation"></i> Smart SOS
+            </a>
+        </div>
+    </div>
+
+    <div style="background: rgba(255,255,255,0.16); padding: 20px 26px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.28); min-width: 220px;">
+        <div style="font-size: 13px; opacity: 0.9; font-weight: 600;">Community Reports</div>
+        <div style="font-size: 36px; font-weight: 800; line-height: 1.2;">{{ stats.total or 0 }}</div>
+        <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">
+            <i class="fa-solid fa-circle-check"></i> {{ stats.verified or 0 }} Verified by Admins
+        </div>
+    </div>
+</div>
+
+<div class="grid-3">
+    <a href="{{ url_for('assistant') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px;"><i class="fa-solid fa-robot"></i></div>
+        <h3 style="margin-bottom: 8px;">AI Safety Assistant</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            Ask safety questions anytime and get practical guidance plus verified emergency helplines.
+        </p>
+    </a>
+
+    <a href="{{ url_for('dashboard') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px;"><i class="fa-solid fa-chart-line"></i></div>
+        <h3 style="margin-bottom: 8px;">AI Safety Analytics</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            Analyze historical incident patterns by category, location, and time of day.
+        </p>
+    </a>
+
+    <a href="{{ url_for('heatmap') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px;"><i class="fa-solid fa-map-location-dot"></i></div>
+        <h3 style="margin-bottom: 8px;">Smart Safety Heatmap</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            View color-coded incident levels, filter by category or date, and distinguish verified reports.
+        </p>
+    </a>
+
+    <a href="{{ url_for('safe_routes_page') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px;"><i class="fa-solid fa-route"></i></div>
+        <h3 style="margin-bottom: 8px;">Safe Route Recommendation</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            Compare alternative routes using distance, travel time, and nearby incident reports.
+        </p>
+    </a>
+
+    <a href="{{ url_for('sos_page') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px; background: var(--danger-bg); color: var(--danger);"><i class="fa-solid fa-bell"></i></div>
+        <h3 style="margin-bottom: 8px;">Smart SOS Emergency</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            Trigger alerts with GPS coordinates, manage trusted contacts, and cancel accidental presses.
+        </p>
+    </a>
+
+    <a href="{{ url_for('report') }}" class="card">
+        <div class="stat-icon" style="margin-bottom: 14px;"><i class="fa-solid fa-file-shield"></i></div>
+        <h3 style="margin-bottom: 8px;">Advanced Reporting</h3>
+        <p style="font-size: 14px; color: var(--muted-text);">
+            Submit reports with map pin-drop, time, optional evidence upload, and anonymous mode.
+        </p>
+    </a>
+</div>
+{% endblock %}

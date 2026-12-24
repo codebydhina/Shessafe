@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Safe Route Recommendation - SheSafe{% endblock %}
+{% block page_heading %}Smart Safe Route Recommendation{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="grid-template-columns: 1fr 1.45fr;">
+    <div>
+        <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fa-solid fa-route"></i> Plan a Route</h2>
+            </div>
+            <form id="routeForm">
+                <div class="form-group">
+                    <label for="startInput">Starting Point</label>
+                    <input type="text" id="startInput" class="form-control" placeholder="e.g., Koramangala, Bengaluru" required>
+                </div>
+                <div class="form-group">
+                    <label for="endInput">Destination</label>
+                    <input type="text" id="endInput" class="form-control" placeholder="e.g., Indiranagar, Bengaluru" required>
+                </div>
+                <button type="submit" id="findRoutesBtn" class="btn btn-primary" style="width: 100%;">
+                    <i class="fa-solid fa-magnifying-glass-location"></i> Compare Alternative Routes
+                </button>
+            </form>
+
+            <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-sm preset-route" data-start="Koramangala, Bengaluru" data-end="Indiranagar, Bengaluru">
+                    Bengaluru Demo
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm preset-route" data-start="Bandra West, Mumbai" data-end="Andheri Station, Mumbai">
+                    Mumbai Demo
+                </button>
+            </div>
+        </div>
+
+        <div id="routeResultsContainer" style="display: flex; flex-direction: column; gap: 14px;">
+            <div class="card">
+                <p style="font-size: 14px; color: var(--muted-text);">
+                    Enter a starting point and destination to view alternative routes, travel times, nearby reported incidents, and safety explanations.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-map"></i> Route &amp; Incident Overlay</h3>
+        </div>
+        <div id="routeMap" class="map-box" style="height: 540px;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const map = L.map('routeMap').setView([12.9716, 77.5946], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let routeLayer = L.layerGroup().addTo(map);
+
+    document.querySelectorAll('.preset-route').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.getElementById('startInput').value = this.dataset.start;
+            document.getElementById('endInput').value = this.dataset.end;
+        });
+    });
+
+    document.getElementById('routeForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const start = document.getElementById('startInput').value.trim();
+        const end = document.getElementById('endInput').value.trim();
+        const container = document.getElementById('routeResultsContainer');
+        const btn = document.getElementById('findRoutesBtn');
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing Routes...';
+
+        fetch('/api/safe-routes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ start, end })
+        })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-magnifying-glass-location"></i> Compare Alternative Routes';
+
+            if (!ok || data.error) {
+                container.innerHTML = `<div class="alert alert-error"><i class="fa-solid fa-circle-exclamation"></i><span>${data.error || 'Could not compute routes.'}</span></div>`;
+                return;
+            }
+
+            routeLayer.clearLayers();
+            const bounds = [];
+            let html = '';
+
+            L.marker([data.start.lat, data.start.lon]).bindPopup(`<strong>Start:</strong> ${data.start.name}`).addTo(routeLayer);
+            L.marker([data.end.lat, data.end.lon]).bindPopup(`<strong>Destination:</strong> ${data.end.name}`).addTo(routeLayer);
+
+            data.routes.forEach((route, idx) => {
+                const color = route.is_recommended ? '#1E8E5A' : (idx === 1 ? '#6D3FA0' : '#C97A16');
+                const poly = L.polyline(route.coordinates, {
+                    color: color,
+                    weight: route.is_recommended ? 6 : 4,
+                    opacity: route.is_recommended ? 0.9 : 0.65,
+                    dashArray: route.is_recommended ? null : '6 6'
+                }).addTo(routeLayer);
+
+                route.coordinates.forEach(c => bounds.push(c));
+
+                route.nearby_incidents.forEach(inc => {
+                    L.circleMarker([inc.latitude, inc.longitude], {
+                        radius: 7,
+                        color: '#D9385A',
+                        fillColor: '#D9385A',
+                        fillOpacity: 0.75
+                    }).bindPopup(`<strong>${inc.incident_type}</strong> (${inc.severity})<br>${inc.location}<br>Status: ${inc.status}`).addTo(routeLayer);
+                });
+
+                html += `
+                    <div class="card" style="border-left: 5px solid ${color}; padding: 18px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <strong>${route.is_recommended ? 'Recommended Route' : 'Alternative Route ' + (idx + 1)}</strong>
+                            <span class="badge ${route.is_recommended ? 'badge-verified' : ''}">Score: ${route.safety_score}/100</span>
+                        </div>
+                        <div style="font-size:13px;color:var(--muted-text);margin-bottom:8px;">
+                            <i class="fa-solid fa-road"></i> ${route.distance_km} km &bull;
+                            <i class="fa-solid fa-clock"></i> ~${route.duration_min} min &bull;
+                            <i class="fa-solid fa-triangle-exclamation"></i> ${route.nearby_count} nearby report(s)
+                        </div>
+                        <p style="font-size:13.5px;">${route.explanation}</p>
+                    </div>
+                `;
+            });
+
+            html += `<div class="alert alert-info"><i class="fa-solid fa-shield-halved"></i><span>${data.disclaimer}</span></div>`;
+            container.innerHTML = html;
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [35, 35] });
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-magnifying-glass-location"></i> Compare Alternative Routes';
+            container.innerHTML = `<div class="alert alert-error">Network error while fetching routes.</div>`;
+        });
+    });
+});
+</script>
+{% endblock %}
