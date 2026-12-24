@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 Flask>=3.0.0
 python-dotenv>=1.0.0
 PyMySQL>=1.1.0
@@ -7,7 +6,3 @@ Werkzeug>=3.0.0
 # Optional if using MySQLdb C extension instead of PyMySQL:
 # Flask-MySQLdb==1.0.1
 # mysqlclient==2.2.4
-=======
-Flask==3.0.3
-Flask-Cors==4.0.1
->>>>>>> bfeb17e56cfcaa3573bf67a05bb01cd70e379903
